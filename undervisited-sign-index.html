@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanda tangani entry Undervisited Radar</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #0f1115; color: #e8e8e8; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { font-size: 14px; line-height: 1.5; color: #b9b9b9; }
+  pre { background: #1a1d24; border: 1px solid #333; border-radius: 8px; padding: 12px; font-size: 12px; white-space: pre-wrap; word-break: break-all; color: #d7f5d7; }
+  button { display: block; width: 100%; padding: 14px; margin: 12px 0; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; background: #9945ff; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 90px; background: #1a1d24; color: #fff; border: 1px solid #333; border-radius: 8px; padding: 10px; font-size: 12px; }
+  #status { font-size: 14px; margin: 10px 0; color: #ffd166; }
+  .warn { background: #2a2113; border: 1px solid #8a6d1b; border-radius: 8px; padding: 10px; font-size: 13px; color: #ffe08a; }
+</style>
+</head>
+<body>
+<h1>Tanda tangani entry Undervisited Radar</h1>
+<p>Halaman ini hanya meminta dompet Solflare kamu menandatangani <b>pesan entry make.fun</b> di bawah ini. Tanda tangan ini <b>hanya berlaku untuk entry ini saja</b> (repo, commit, dan rekaman yang tertulis di pesan) — tidak bisa dipakai untuk hal lain, dan tidak memindahkan dana apa pun.</p>
+<p>Buka halaman ini <b>di dalam browser aplikasi Solflare</b> (Solflare &gt; Browser &gt; tempel tautan ini), supaya dompet kamu terdeteksi.</p>
+<pre id="msg"></pre>
+<button id="signBtn">Hubungkan Solflare &amp; Tandatangani</button>
+<div id="status"></div>
+<div id="out" style="display:none">
+  <p><b>Tanda tangan kamu (kirim ini ke Sunny):</b></p>
+  <textarea id="sig" readonly></textarea>
+  <button id="copyBtn" type="button">Salin tanda tangan</button>
+  <p>Kirim tanda tangan di atas ke Sunny lewat chat. Sunny langsung mengirim entry-nya ke make.fun.</p>
+</div>
+<div class="warn">Jangan pernah membagikan seed phrase / private key kamu ke siapa pun, termasuk ke halaman ini — halaman ini tidak pernah memintanya.</div>
+<script>
+var MESSAGE = "";
+try {
+  var raw = window.location.hash ? decodeURIComponent(window.location.hash.slice(1)) : "";
+  if (raw.indexOf("make.fun entry v1") === 0 && raw.indexOf("Nonce:") > 0 && raw.indexOf("Issued At:") > 0) {
+    MESSAGE = raw;
+  }
+} catch (e) {}
+if (!MESSAGE) {
+  document.getElementById("msg").textContent = "Tautan ini tidak membawa pesan entry. Minta tautan baru ke Sunny.";
+  document.getElementById("signBtn").disabled = true;
+} else {
+  document.getElementById("msg").textContent = MESSAGE;
+}
+
+var B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function base58encode(bytes) {
+  var digits = [0];
+  for (var i = 0; i < bytes.length; i++) {
+    var carry = bytes[i];
+    for (var j = 0; j < digits.length; j++) {
+      carry += digits[j] << 8;
+      digits[j] = carry % 58;
+      carry = (carry / 58) | 0;
+    }
+    while (carry > 0) { digits.push(carry % 58); carry = (carry / 58) | 0; }
+  }
+  var out = "";
+  for (var k = 0; k < bytes.length && bytes[k] === 0; k++) out += "1";
+  for (var l = digits.length - 1; l >= 0; l--) out += B58[digits[l]];
+  return out;
+}
+
+document.getElementById("signBtn").addEventListener("click", async function () {
+  var status = document.getElementById("status");
+  var btn = document.getElementById("signBtn");
+  btn.disabled = true;
+  try {
+    var provider = window.solflare || window.solana;
+    if (!provider) {
+      status.textContent = "Dompet tidak terdeteksi. Buka halaman ini di dalam browser aplikasi Solflare (bukan Chrome/Safari).";
+      btn.disabled = false;
+      return;
+    }
+    status.textContent = "Menghubungkan ke Solflare...";
+    if (provider.connect) await provider.connect();
+    status.textContent = "Meminta tanda tangan di Solflare (cek dan setujui di dompet kamu)...";
+    var bytes = new TextEncoder().encode(MESSAGE);
+    var res = await provider.signMessage(bytes, "utf8");
+    var sigBytes = res.signature || res;
+    var sig = base58encode(sigBytes);
+    document.getElementById("sig").value = sig;
+    document.getElementById("out").style.display = "block";
+    status.textContent = "Berhasil ditandatangani. Salin tanda tangan di bawah dan kirim ke Sunny.";
+  } catch (e) {
+    status.textContent = "Gagal: " + (e && e.message ? e.message : e) + ". Coba lagi, atau pastikan dompet Solflare yang terbuka adalah dompet 4pJdsu9cEujQRmxe81riFboUqLm58ewbhfTHBhtPCfM7.";
+    btn.disabled = false;
+  }
+});
+document.getElementById("copyBtn").addEventListener("click", function () {
+  var t = document.getElementById("sig");
+  t.select();
+  document.execCommand("copy");
+  document.getElementById("status").textContent = "Tanda tangan disalin. Kirim ke Sunny lewat chat.";
+});
+</script>
+</body>
+</html>
